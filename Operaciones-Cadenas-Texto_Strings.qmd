@@ -1,0 +1,120 @@
+---
+title: "Operaciones con Cadenas de Texto (Strings)"
+author: "jfloresr@unal.edu.co"
+date: 2026-03-03
+format:
+  html:
+    toc: true
+    number-sections: true
+    theme: cosmo
+  pdf:
+    toc: true
+    toc-title: "Contenido"
+    number-sections: true
+    documentclass: scrreprt
+    geometry:
+      - top=25mm
+      - left=25mm
+      - right=25mm
+      - bottom=25mm
+---
+
+# Introducción
+
+En el análisis de datos espaciales, gran parte del tiempo se invierte en la limpieza y manipulación de texto. Ya sea para estandarizar nombres de municipios colombianos, armar rutas de archivos raster, separar coordenadas o construir consultas SQL espaciales, dominar las cadenas de texto es fundamental para que los procesos SIG funcionen sin errores.
+
+# Ejercicio 1: Limpieza de topónimos (PNN Macarena)
+
+Contexto: Has recibido una base de datos antigua del IGAC con los nombres de las áreas protegidas de Colombia. Los datos fueron ingresados manualmente a lo largo de los años, por lo que tienen serios problemas de formato (espacios extra, mayúsculas inconsistentes y errores de digitación). Necesitas estandarizar el nombre del Parque Nacional Natural Serranía de la Macarena para cruzarlo con el sistema actual.
+
+Instrucciones de código:
+
+Define una variable llamada registro_crudo que contenga exactamente este texto: "   pnn  seRRania de la mACaRena   "
+Utiliza el método nativo de tu lenguaje para eliminar los espacios en blanco al principio y al final del texto. Guarda el resultado en texto_sin_espacios.
+Convierte el texto resultante a Formato Título (donde la primera letra de cada palabra es mayúscula) y guárdalo en texto_titulo.
+El sistema oficial requiere que las siglas “PNN” estén en mayúscula sostenida. Utiliza la función de reemplazo para cambiar la subcadena “Pnn” por “PNN” dentro de tu texto_titulo. Guarda esto como registro_oficial.
+Calcula la longitud (cantidad de caracteres) de tu registro_oficial.
+Imprime un reporte final utilizando interpolación de cadenas que diga exactamente: "El área protegida limpia es: [AQUI_TU_VARIABLE] y su nombre tiene [AQUI_LONGITUD]
+
+
+```{python}
+
+# 1) Puntos como tuplas inmutables
+# Ejercicio 1: Limpieza de topónimos (PNN Macarena)
+registro_crudo = "   pnn  seRRania de la mACaRena   "
+
+texto_sin_espacios = registro_crudo.strip()
+texto_titulo = texto_sin_espacios.title()
+registro_oficial = texto_titulo.replace("Pnn", "PNN")
+longitud_nombre = len(registro_oficial)
+
+reporte = (
+    f"El área protegida limpia es: {registro_oficial} "
+    f"y su nombre tiene {longitud_nombre} caracteres."
+)
+
+print("Registro crudo:      ", repr(registro_crudo))
+print("Sin espacios:        ", repr(texto_sin_espacios))
+print("Formato título:      ", repr(texto_titulo))
+print("Registro oficial:    ", repr(registro_oficial))
+print()
+print(reporte)
+
+```  
+
+# Ejercicio 2: chunk Python + análisis
+
+Contexto: Un sensor sísmico ubicado en el Volcán Galeras (Nariño) envía las alertas a través de mensajes de texto planos. Tu objetivo es extraer las coordenadas de ese mensaje de texto, convertirlas a formato numérico, y ensamblar un punto espacial estándar (Well-Known Text) para insertarlo en la base de datos PostGIS del Servicio Geológico.
+
+Instrucciones de código:
+
+Define la variable mensaje_sensor con el siguiente texto: "ALERTA_SISMICA:1.221,-77.359:PROFUNDIDAD_5KM"
+Utiliza la función de separación (Split) usando los dos puntos (:) como delimitador. Extrae únicamente el bloque central que contiene las coordenadas y guárdalo en la variable bloque_coords.
+Vuelve a aplicar la función de separación (Split), esta vez sobre bloque_coords, usando la coma (,) como delimitador para separar la latitud de la longitud.
+Las coordenadas extraídas siguen siendo texto. Conviértelas a formato numérico decimal (Float) y guárdalas en las variables latitud y longitud.
+La base de datos requiere una precisión estricta. Utilizando las herramientas de formateo de tu lenguaje, construye una cadena de texto en formato WKT (POINT(lon lat)) asegurando que tanto la latitud como la longitud tengan exactamente 4 decimales. Guarda esto en punto_wkt. (Nota: Recuerda que WKT usa el orden Longitud Latitud, separados por un espacio, no por coma).
+El sensor reportó una anomalía térmica que afectó un área de 1250000 metros cuadrados. Formatea este número agregando un separador de miles (coma o punto) para que sea legible en el reporte final.
+Imprime el WKT generado y el área afectada formateada.
+
+
+```{python}
+
+### 2.3 Ejercicio 2 (chunk Python + análisis)
+
+# Ejercicio 2: Parseo de coordenadas y WKT (Volcán Galeras)
+mensaje_sensor = "ALERTA_SISMICA:1.221,-77.359:PROFUNDIDAD_5KM"
+
+partes = mensaje_sensor.split(":")
+bloque_coords = partes[1]
+
+lat_str, lon_str = bloque_coords.split(",")
+
+latitud = float(lat_str)
+longitud = float(lon_str)
+
+punto_wkt = f"POINT({longitud:.4f} {latitud:.4f})"
+
+area_m2 = 1_250_000
+area_formateada = f"{area_m2:,}"
+
+print("Mensaje original:    ", mensaje_sensor)
+print("Bloque coordenadas:  ", bloque_coords)
+print(f"Latitud: {latitud}, Longitud: {longitud}")
+print("WKT generado:        ", punto_wkt)
+print("Área afectada (m²):  ", area_formateada)
+
+```   
+
+# Reflexiones y análisis
+
+## Reflexión sobre el Ejercicio 1 Limpieza de topónimos (PNN Macarena)
+
+Es una mala práctica usar solo funciones de reemplazo como replace() o gsub() para eliminar espacios al inicio o al final porque estas suponen una cantidad y posición fija de espacios. En bases de datos geográficas grandes hay registros con distintos números de espacios y caracteres invisibles, de modo que siempre quedarían casos sucios sin corregir. En cambio, funciones específicas como strip() en Python o trimws() en R están diseñadas para eliminar todos los espacios en blanco laterales de forma robusta y consistente, lo que garantiza que los nombres de áreas protegidas se estandaricen correctamente antes de realizar joins espaciales sensibles.
+
+## Ejercicio 2: chunk Python + análisis
+
+Si no convierto las coordenadas de texto a números decimales antes de construir el WKT, la geometría se basa en cadenas que solo parecen números. PostGIS y QGIS dependen de tipos numéricos para calcular distancias, buffers o reproyecciones; si el valor sigue siendo texto, cualquier conversión implícita puede fallar o producir resultados inconsistentes. Convertir explícitamente a float garantiza que el WKT represente valores válidos y que las operaciones espaciales posteriores usen números con precisión controlada (por ejemplo, 4 decimales) en vez de cadenas arbitrarias.
+
+## Pregunta general: sobre split 
+
+En R, la función `strsplit()` siempre devuelve una **lista**, incluso cuando solo hay una cadena de entrada. Por eso, después de separar el mensaje del sensor, es necesario usar `[[1]]` o `unlist()` para extraer el vector de coordenadas antes de convertirlo a números y seguir procesando. En Python o Julia, en cambio, `split()` devuelve directamente una lista o un arreglo lineal de strings, de modo que expresiones como `mensaje_sensor.split(":")[1]` funcionan en una sola línea sin pasos adicionales de desempaquetado.
